@@ -6,6 +6,7 @@ Contents:
 
 - `AUDIT_REPORT.md` — complete findings, evidence, prerequisites, impact, and remediation guidance.
 - `VALIDATION_STATUS.md` — qualifications and the distinction between static observations and unverified practical impact.
+- `RECHECK_REPORT.md` and `validation/` — subsequent real-WordPress localhost checks, controlled Siteverify mocks, and raw results (15 expectations passed).
 - `scripts/static-audit.ps1` — read-only source scanner that prints the relevant code locations.
 - `scripts/test-ip-whitelist-spoof.php` — offline harness that loads the real whitelist functions with WordPress stubs and demonstrates untrusted forwarding-header behavior.
 - `scripts/test-transient-replay.php` — offline harness that loads the real verification helpers and demonstrates that a stored verification remains readable more than once.
@@ -13,7 +14,7 @@ Contents:
 
 ## Safety and scope
 
-The scripts are intentionally local and non-destructive. They do not make HTTP requests, submit credentials, contact Cloudflare, or target a WordPress installation. Run them only against a source checkout you are authorized to review.
+The original scanner and two CLI PHP harnesses only inspect local source and make no HTTP requests. The later `validation/` suite starts a disposable localhost WordPress instance and submits dummy test credentials to its own HTTP fixture. Its Siteverify calls are mocked. Run the suite against the included source snapshot, never a deployed WordPress installation.
 
 ## Usage
 
@@ -31,7 +32,17 @@ php .\scripts\test-ip-whitelist-spoof.php 'C:\path\to\simple-cloudflare-turnstil
 php .\scripts\test-transient-replay.php 'C:\path\to\simple-cloudflare-turnstile'
 ```
 
-Each PHP script exits with:
+The later real-WordPress test suite uses Node.js and the pinned WordPress Playground runtime instead of native PHP. From the extracted package, install its runtime and provide the source path:
+
+```powershell
+Set-Location .\validation
+npm install --ignore-scripts
+node .\run-local-tests.mjs 'C:\path\to\simple-cloudflare-turnstile'
+```
+
+The recorded localhost run used actual WordPress authentication and transient functions, with controlled Siteverify responses. It did not test Cloudflare's live service or browser login cookies. The two original stub-based PHP harnesses remain unexecuted.
+
+Each original CLI PHP harness exits with:
 
 - `0` when the tested risky behavior is no longer present.
 - `2` when the current risky behavior is reproduced.

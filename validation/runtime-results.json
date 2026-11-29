@@ -1,0 +1,337 @@
+{
+  "date": "2026-11-29T09:03:34.559Z",
+  "runtime": "WordPress Playground, actual WordPress/PHP/SQLite; Siteverify mocked",
+  "records": [
+    {
+      "name": "baseline_missing_token_rejected",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": false,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": false,
+        "user_id": null,
+        "error_codes": [
+          "cfturnstile_error"
+        ],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "cf_header_whitelist_skips_verifier",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": true,
+        "siteverify_calls": 0,
+        "whitelisted": true
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": true,
+        "user_id": 2,
+        "error_codes": [],
+        "resolved_ip": "1.1.1.1",
+        "whitelisted": true,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 0
+      },
+      "pass": true
+    },
+    {
+      "name": "xff_header_whitelist_skips_verifier",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": true,
+        "siteverify_calls": 0
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": true,
+        "user_id": 2,
+        "error_codes": [],
+        "resolved_ip": "1.1.1.1",
+        "whitelisted": true,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 0
+      },
+      "pass": true
+    },
+    {
+      "name": "whitelist_does_not_bypass_wrong_password",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": false,
+        "siteverify_calls": 0
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": false,
+        "user_id": null,
+        "error_codes": [
+          "incorrect_password"
+        ],
+        "resolved_ip": "1.1.1.1",
+        "whitelisted": true,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 0
+      },
+      "pass": true
+    },
+    {
+      "name": "cache_seed_with_mocked_success",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": true,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": true,
+        "user_id": 2,
+        "error_codes": [],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "same_user_token_replay_separate_request",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": true,
+        "siteverify_calls": 0
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": true,
+        "user_id": 2,
+        "error_codes": [],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 0
+      },
+      "pass": true
+    },
+    {
+      "name": "cached_token_wrong_password_rejected",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": false,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": false,
+        "user_id": null,
+        "error_codes": [
+          "cfturnstile_error"
+        ],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "cached_token_different_user_rejected",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": false,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": false,
+        "user_id": null,
+        "error_codes": [
+          "cfturnstile_error"
+        ],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "cached_pass_requires_original_token",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": false,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": false,
+        "user_id": null,
+        "error_codes": [
+          "cfturnstile_error"
+        ],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "explicit_clear_removes_cached_pass",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": false,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": false,
+        "user_id": null,
+        "error_codes": [
+          "cfturnstile_error"
+        ],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "mismatched_action_and_hostname_accepted_mock",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": true,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": true,
+        "user_id": 2,
+        "error_codes": [],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "transport_error_fail_closed_by_default",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": false,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": false,
+        "user_id": null,
+        "error_codes": [
+          "cfturnstile_error"
+        ],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "configured_failsafe_allow_is_fail_open",
+      "httpStatus": 200,
+      "expected": {
+        "authenticated": true,
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authenticated": true,
+        "user_id": 2,
+        "error_codes": [],
+        "resolved_ip": "127.0.0.1",
+        "whitelisted": false,
+        "primary_auth_filter_priority": 21,
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "admin_test_updates_status_without_wp_nonce",
+      "httpStatus": 200,
+      "expected": {
+        "authorized_admin": true,
+        "nonce_submitted": false,
+        "tested_after": "yes",
+        "siteverify_calls": 1
+      },
+      "actual": {
+        "php": "8.3.36",
+        "wordpress": "6.8.3",
+        "real_wordpress_functions": true,
+        "cloudflare_http_mocked": true,
+        "authorized_admin": true,
+        "nonce_submitted": false,
+        "tested_after": "yes",
+        "siteverify_calls": 1
+      },
+      "pass": true
+    },
+    {
+      "name": "actual_wordpress_auth_filter_priorities",
+      "actual": {
+        "username_password_priority": 20,
+        "email_password_priority": 20,
+        "plugin_priority": 21
+      },
+      "pass": true
+    }
+  ]
+}

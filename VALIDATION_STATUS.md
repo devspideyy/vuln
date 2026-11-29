@@ -1,36 +1,34 @@
 # Validation status and qualifications
 
-Published: 2026-11-29. Audited plugin version: 1.44.7. Commit: `bb94b3e69b1e8b49b311d7204cce170ac8b5f3e9`.
+Updated: 2026-11-29. Plugin 1.44.7 at `bb94b3e69b1e8b49b311d7204cce170ac8b5f3e9`.
 
-## What has actually run
+## Executed
 
-- Targeted source searches and manual tracing of verifier, whitelist, authentication, and administrator handlers.
-- The PowerShell static scanner against the original source checkout.
-- Integrity verification of the supplied audit package.
+- Focused source review and the read-only PowerShell source scanner.
+- 15 localhost expectations, all passed, through WordPress Playground CLI 3.1.66 with WordPress 6.8.3, PHP 8.3.36, and SQLite.
+- Actual WordPress authentication, option, transient, and capability functions plus the real plugin code.
+- Publication integrity verification: the initial package's 76 files and 75 manifest entries matched a fresh GitHub clone. The later correction commit adds this runtime evidence.
 
-The PHP scripts have not run. PHP and a WordPress database runtime were not available in the working environment. No WordPress installation was started on localhost. No credentials were submitted, and no Cloudflare token-redemption experiment was performed. This repository does not contain runtime evidence of a successful login bypass.
+## What the test proves
 
-## Interpretation of the review observations
+See [the recheck report](RECHECK_REPORT.md) and [raw results](validation/runtime-results.json).
 
-| ID | Established source observation | What remains unverified |
+| Item | Observation | Qualification |
 |---|---|---|
-| SCT-01 | The IP resolver accepts forwarding headers without checking whether the immediate peer is a trusted proxy. | Actual bypass depends on a populated IP whitelist and whether the deployment forwards attacker-controlled headers. Requires an HTTP test against an isolated WordPress server. |
-| SCT-02 | The verifier caches a pass keyed to the token and user for up to 300 seconds; reads do not consume it. | The login cache supports multi-step authentication. Same-user replay with correct credentials is not a password bypass. Demonstrate an unintended security effect and distinguish it from legitimate 2FA reuse. |
-| SCT-03 | There is no local atomic one-time token claim in the central verification function. | Cloudflare's documented convergence behavior is a service characteristic. It has not been measured here or shown to produce a practical plugin-specific exploit. Treat this as a concurrency-hardening hypothesis. |
-| SCT-04 | The central verifier does not compare the returned action or hostname with expected values. | This is a context-hardening gap. A valid token is still required; practical impact depends on widget sharing, hostname restrictions, and the intended action policy. |
-| SCT-05 | The administrator API-test form has no WordPress nonce and can change test-status options. | A useful cross-site attack still needs an accepted CAPTCHA token and an authenticated administrator request. Cookie policies, origin conditions, and meaningful state impact need a full integration test. |
+| IP whitelist | CF-Connecting-IP and X-Forwarded-For values matching an enabled whitelist skipped Siteverify in the real authentication chain. | Conditional CAPTCHA bypass; the password remains necessary, and a properly sanitizing proxy prevents this path. No blanket High severity is established. |
+| Login cache | Same-user token reuse passed in another request. Wrong passwords, another user, missing tokens, and cleared entries failed. | Confirmed behavior supporting multi-step flows, not a demonstrated standalone authentication vulnerability. |
+| Concurrency | No local token lock exists in the source. | Real Cloudflare concurrency was not measured. This remains a hardening hypothesis. |
+| Context fields | A mocked success with different action/hostname was accepted. | Comparisons are absent; real cross-context token issuance and practical impact were not tested. |
+| Admin nonce | In-process authorized-admin function invocation changed test status with no WordPress nonce and mocked CAPTCHA success. | Missing nonce confirmed; cross-site attack and browser cookie delivery were not demonstrated. |
 
-The severity labels in `audit/AUDIT_REPORT.md` were the initial static-review estimates. They are provisional and are not validated CVSS scores or confirmed vulnerability classifications.
+The initial Medium labels for cache replay, concurrency, and context substitution were too strong as vulnerability conclusions. Treat them as observations with the qualifications above. The initial Low CSRF label similarly lacks an end-to-end cross-site proof. No validated CVSS scores are assigned.
 
-## Next integration tests
+## Remaining limits
 
-Use a disposable localhost WordPress installation and the exact included plugin source. Record the WordPress version, PHP version, database backend, enabled integrations, configuration options, requests, responses, and verifier call counts.
+- Siteverify was intercepted with WordPress's HTTP filter; no real Cloudflare token was issued or redeemed.
+- HTTP requests reached a temporary local fixture calling `wp_authenticate()`. The complete `wp-login.php` browser form, session-cookie lifecycle, 2FA, and external plugins were not dynamically exercised.
+- The administrator test set the current administrator in-process and called the function directly; it was not a cross-origin browser exploit.
+- The two original PHP scripts use stubs and were not run. They remain included as review aids.
+- XML-RPC and REST skip conditions are source observations, not proof that every API route accepts an ordinary password.
 
-1. Confirm that invalid credentials never produce an authenticated session, including when CAPTCHA verification is skipped.
-2. For SCT-01, enable a whitelist entry; compare an ordinary request with a request carrying that address in a forwarding header. Check both verifier invocation and login outcome.
-3. For SCT-02, exercise actual `wp_authenticate()` and transient functions in separate HTTP requests. Include same-user replay, different users, different browsers, wrong credentials, and a legitimate 2FA continuation.
-4. For SCT-03, isolate local handler behavior from Cloudflare behavior. A mocked Siteverify response can prove local branching but cannot prove Cloudflare accepts concurrent reuse.
-5. For SCT-04, return a controlled Siteverify result using WordPress's HTTP interception hooks to test the plugin's field comparisons. Separately use authorized widget configuration to assess the significance of cross-context tokens.
-6. For SCT-05, test authenticated same-site and cross-site requests with and without a valid nonce and token, then document exactly which options change.
-
-Clearly identify mocked HTTP responses in all results. Passing a mock result through a verifier is a branch test, not evidence that Cloudflare issued or accepted a token.
+The local server was bound to loopback and disposed after the completed run. No public WordPress installation was tested.

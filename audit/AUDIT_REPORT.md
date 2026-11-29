@@ -1,6 +1,6 @@
 # Security audit: Simple Cloudflare Turnstile 1.44.7
 
-> Publication status (2026-11-29): this is a preliminary static review. The PowerShell source scanner has run, but the PHP harnesses and a localhost WordPress integration test have not run. All severity estimates are provisional. Source observations are not proof of practical exploitation. See `VALIDATION_STATUS.md` in the published repository for qualifications, including intentional login caching, service-level concurrency behavior, and context hardening.
+> Recheck status (2026-11-29): 15 controlled localhost checks passed using WordPress 6.8.3, PHP 8.3.36, and SQLite through WordPress Playground. WordPress functions and plugin code were real; Cloudflare Siteverify responses were mocked. The IP-header whitelist bypass was reproduced in the authentication chain. Same-user cache reuse was confirmed, but wrong passwords and different users were rejected. Several initial vulnerability labels were overstated and have been corrected below. See the repository's `RECHECK_REPORT.md` and `validation/runtime-results.json` for evidence and limits.
 
 ## Audit metadata
 
@@ -11,22 +11,23 @@
 | Version | `1.44.7` |
 | Commit | `bb94b3e69b1e8b49b311d7204cce170ac8b5f3e9` |
 | Audit date | 2026-11-26 |
-| Review type | Focused defensive static review |
+| Recheck date | 2026-11-29 |
+| Review type | Focused static review plus controlled localhost authentication-chain tests |
 | Primary focus | Turnstile token lifecycle, WordPress nonces, login verification, replay and verification bypasses |
 
 ## Executive summary
 
-No code path was found that directly creates an authenticated WordPress session without valid credentials. The ordinary `wp-login.php` path renders a Turnstile widget, hooks WordPress authentication, and sends the submitted token to Cloudflare Siteverify.
+No password bypass was established. The localhost tests exercised `wp_authenticate()` over an HTTP fixture; they did not test the complete browser form or session-cookie lifecycle. Source inspection shows that the ordinary `wp-login.php` path renders a Turnstile widget, hooks WordPress authentication, and sends the submitted token to Cloudflare Siteverify.
 
-Five review observations require validation; the following are the original provisional severity estimates:
+The initial review contained five observations. Rechecking supports the following narrower classifications:
 
-1. **High, configuration-dependent:** IP whitelisting can be bypassed by spoofing untrusted proxy headers.
-2. **Medium:** successful verification state can be replayed across HTTP requests, including a five-minute WordPress-login window for the same account.
-3. **Medium:** the plugin does not enforce local atomic token consumption, while Cloudflare documents that near-concurrent duplicate validations may succeed during redemption-state convergence.
-4. **Medium:** the Siteverify `action` and `hostname` fields are not validated, permitting cross-form or cross-host token substitution within a shared widget configuration.
-5. **Low:** the state-changing administrator API test form has no WordPress CSRF nonce.
+1. **Conditional CAPTCHA-gate bypass, reproduced; provisional Medium:** IP whitelisting trusts client-controlled forwarding headers where the deployment does not sanitize them. The initial blanket High rating was not justified.
+2. **Confirmed caching behavior; standalone vulnerability not established:** a verified token is reused for the same user. Wrong passwords, different users, and missing tokens fail. This cache supports multi-step authentication.
+3. **Hardening hypothesis; exploit not demonstrated:** local atomic token consumption is absent. Cloudflare documents short-window concurrency as a service characteristic; this review did not measure it.
+4. **Confirmed context-validation gap; exploit impact unproven:** controlled Siteverify success responses with mismatched action/hostname were accepted. A real valid token is still required outside the mock.
+5. **Confirmed missing CSRF nonce; cross-site exploit unproven:** the authorized administrator-test function changed status without a submitted WordPress nonce when given a mocked CAPTCHA success.
 
-The first four findings weaken the Turnstile gate. They do not remove WordPress password verification.
+Only the conditional IP-whitelist test established a route around the CAPTCHA gate in the tested configuration. None of the observations established authentication without a valid password. The tests do not establish five independently exploitable vulnerabilities.
 
 ## Scope
 
@@ -41,7 +42,7 @@ The review covered:
 - Administrator POST/AJAX handlers and WordPress nonce usage
 - Token reuse and verification context behavior
 
-The review did not attempt a live login, send network traffic to a WordPress site, or test third-party plugin versions dynamically.
+The recheck sent local HTTP requests to a disposable WordPress Playground instance on `127.0.0.1`. It used WordPress's actual authentication, option, transient, nonce-related, and capability functions. The original PHP stub harnesses were not run. No public WordPress site or third-party integration was dynamically tested, and Cloudflare was not contacted by the test fixture.
 
 ## Normal WordPress login flow
 
@@ -57,7 +58,7 @@ Important ordering detail: WordPress's normal username/password authentication f
 
 ## Finding SCT-01: spoofable forwarding headers bypass IP whitelisting
 
-**Severity:** High, configuration-dependent  
+**Classification:** reproduced conditional CAPTCHA bypass; provisional Medium  
 **Affected file:** `inc/whitelist.php:76-134`  
 **Security property:** Turnstile must only be skipped for the actual whitelisted client address.
 
@@ -75,11 +76,11 @@ Important ordering detail: WordPress's normal username/password authentication f
 
 ### Impact
 
-An unauthenticated request can impersonate the whitelisted address and skip Turnstile on every integration that uses `cfturnstile_whitelisted()`, including login and registration forms.
+An unauthenticated request can impersonate the whitelisted address and skip Turnstile on paths using `cfturnstile_whitelisted()`. In localhost tests, correct credentials with no token were accepted with zero Siteverify calls after a spoofed CF-Connecting-IP or X-Forwarded-For value matched the whitelist. Wrong credentials still failed. The settings UI already warns about IP spoofing, so this should not be described as an unknown or novel issue solely from this review.
 
 ### Safe local validation
 
-Run `scripts/test-ip-whitelist-spoof.php` against the checkout. It sets only local `$_SERVER` values, loads the plugin's real whitelist functions, and makes no network requests.
+The original `scripts/test-ip-whitelist-spoof.php` uses WordPress stubs and remains unexecuted. The stronger recheck used real WordPress functions and real local HTTP headers; see `validation/run-local-tests.mjs` and `validation/runtime-results.json` in the repository.
 
 ### Remediation
 
@@ -91,7 +92,7 @@ Run `scripts/test-ip-whitelist-spoof.php` against the checkout. It sets only loc
 
 ## Finding SCT-02: verification transients permit cross-request replay
 
-**Severity:** Medium  
+**Classification:** confirmed cache behavior; standalone vulnerability not established  
 **Affected files:** `inc/verification.php:13-67`, `inc/wordpress.php:84-102`  
 **Security property:** a successful Turnstile token must not authorize unrelated later requests.
 
@@ -103,17 +104,15 @@ The WordPress login integration stores `cfturnstile_login_checked_<user ID>` for
 
 Other integrations use the same helper with shorter lifetimes. Some consume the state on a later hook, while others permit multiple reads during the TTL.
 
-### Impact
+### Impact and correction
 
-- One already-verified token can cover repeated logins to the same account for five minutes when the correct credentials are supplied.
-- Registration, password-reset, or form integrations can accept additional submissions during shorter replay windows.
-- A token validated near the end of its Cloudflare lifetime may remain accepted locally beyond Cloudflare's original expiration.
+The local tests confirmed reuse in a new HTTP request for the same account and correct password. They also confirmed rejection of a wrong password, another account, a missing token, and a token whose cache entry was explicitly cleared. Thus the cached pass did not enable password guessing or cross-account authentication in the tested chain.
 
-This is a CAPTCHA replay issue, not a password bypass.
+Cloudflare explicitly permits caching results when a flow requires it, and this plugin uses the cache for multi-step authentication. The initial Medium vulnerability classification was not established by the evidence. Other integrations and token-age edge cases remain source observations requiring separate tests.
 
 ### Safe local validation
 
-Run `scripts/test-transient-replay.php`. It loads the real helper functions with in-memory WordPress transient stubs and verifies that two successive reads both return true.
+The original `scripts/test-transient-replay.php` uses an in-memory transient stub and remains unexecuted. The recheck instead exercised the actual WordPress transient store and `wp_authenticate()` across separate HTTP requests.
 
 ### Remediation
 
@@ -124,7 +123,7 @@ Run `scripts/test-transient-replay.php`. It loads the real helper functions with
 
 ## Finding SCT-03: no atomic local protection against concurrent token reuse
 
-**Severity:** Medium  
+**Classification:** concurrency-hardening hypothesis; no exploit demonstrated  
 **Affected files:** `inc/turnstile.php:305-370`, `inc/wordpress.php:63-105`  
 **Security property:** one solved token should cover at most one security-sensitive attempt, aside from an explicitly bound idempotent flow.
 
@@ -138,7 +137,7 @@ For a wrong-password WordPress login, the per-user verification transient is not
 
 ### Impact
 
-A bot can fan out a burst of concurrent credential guesses or form submissions using one solved token. The practical amplification depends on Cloudflare timing and network convergence.
+A burst amplification scenario is a hypothesis, not a measured result. No real token-concurrency experiment was conducted. The documentation describes a Cloudflare service characteristic, and the absence of a local lock alone does not establish a plugin vulnerability. The initial Medium vulnerability label was too strong.
 
 ### Remediation
 
@@ -149,7 +148,7 @@ A bot can fan out a burst of concurrent credential guesses or form submissions u
 
 ## Finding SCT-04: Siteverify action and hostname are not enforced
 
-**Severity:** Medium  
+**Classification:** confirmed context-hardening gap; practical exploit impact unproven  
 **Affected file:** `inc/turnstile.php:61-75`, `inc/turnstile.php:320-370`  
 **Security property:** a token must be valid for the specific protected action and expected site.
 
@@ -159,13 +158,13 @@ The widget renders a `data-action` value, and callers pass the intended form act
 
 ### Impact
 
-- A token obtained from another protected form action can be substituted into a login request.
-- If the same Turnstile widget is configured for multiple domains, or for any hostname, a token issued on one host can be submitted to another host sharing the secret.
-- Per-action analytics continue to show the token's original action, but they do not prevent the protected operation.
+- A local controlled success response with action `wordpress-comment` and hostname `different.example.invalid` was accepted by the login verifier. This proves the missing comparisons.
+- No real cross-form or cross-host token was obtained or redeemed. Practical impact depends on widget sharing and Cloudflare hostname restrictions.
+- The action is a client-selected identifier; comparing it alone is not proof of form provenance. The original Medium exploit classification was not established.
 
 ### Remediation
 
-- When `$form_action` is non-empty, require an exact constant-time-safe comparison with the returned action.
+- When `$form_action` is non-empty, require an exact comparison with the returned action if the integration's policy requires action isolation.
 - Validate the returned hostname against a filtered allowlist derived from the site's canonical host and legitimate aliases.
 - Account for WordPress Multisite and mapped domains explicitly.
 - Return a distinct local error code such as `action-mismatch` or `hostname-mismatch` and fail closed.
@@ -174,7 +173,7 @@ Cloudflare reference: <https://developers.cloudflare.com/turnstile/get-started/s
 
 ## Finding SCT-05: administrator API test lacks a CSRF nonce
 
-**Severity:** Low  
+**Classification:** missing nonce confirmed; practical cross-site exploit not established  
 **Affected file:** `inc/admin/admin-options.php:175-202`  
 **Security property:** state-changing administrator POSTs must require a WordPress nonce and capability check.
 
@@ -184,7 +183,7 @@ The test form posts to the current page without `wp_nonce_field()`. A successful
 
 ### Impact
 
-Under conditions where an attacker can obtain a token accepted by the target widget, the attacker can attempt a cross-site request that changes test status or suppresses an administrator warning. Modern browser cookie policies reduce but do not replace WordPress nonce protection.
+The local fixture set an administrator as the current user and called `cfturnstile_admin_test()` without a submitted WordPress nonce; a mocked CAPTCHA success changed `cfturnstile_tested` from `no` to `yes`. This confirms the missing intent check in the function. It is not an end-to-end CSRF proof: no cross-origin browser request, real token, or administrator cookie delivery was tested. The initial Low label should be treated as a code-hardening observation until those conditions and meaningful impact are demonstrated.
 
 ### Remediation
 
@@ -236,7 +235,7 @@ These are important operational boundaries, not direct password bypasses:
 - Review of current Cloudflare Siteverify guidance for action/hostname validation and token-reuse convergence.
 - Clean Git worktree confirmation before packaging.
 
-PHP, PHPUnit, Composer, and a WordPress integration environment were not available in the audit workspace, so the PHP harnesses are supplied for maintainer-side execution but were not executed here.
+The initial review had no native PHP executable. The recheck installed WordPress Playground 3.1.66 locally and ran 15 checks with PHP 8.3.36, WordPress 6.8.3, and SQLite. All 15 expectations passed. The primary authentication filters were measured at priority 20 for WordPress username/email-password checks and 21 for the plugin. The fixture intercepted every external HTTP request; Siteverify was mocked, so real token validity, expiration, concurrency, and cross-host issuance remain untested. The local server was disposed after the run. The original two PHP stub harnesses were not executed.
 
 ## Responsible handling
 

@@ -1,0 +1,9 @@
+{
+  "name": "turnstile-local-review-runtime",
+  "private": true,
+  "type": "module",
+  "description": "Disposable localhost WordPress validation environment",
+  "dependencies": {
+    "@wp-playground/cli": "3.1.66"
+  }
+}

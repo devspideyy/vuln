@@ -6,13 +6,15 @@ Audited upstream commit: [`bb94b3e69b1e8b49b311d7204cce170ac8b5f3e9`](https://gi
 
 ## Review status
 
-This is a **preliminary static review**. The read-only PowerShell scanner was executed. The two PHP harnesses use WordPress stubs and **have not been executed**. A localhost WordPress environment was not created, so no end-to-end login bypass has been demonstrated. No direct password or session authentication bypass was established.
+The initial review was static. A subsequent **localhost recheck ran 15 checks, all passing**, using actual WordPress 6.8.3, PHP 8.3.36, and SQLite through WordPress Playground. Cloudflare Siteverify responses were mocked. The tests reproduced the conditional IP-whitelist CAPTCHA bypass and confirmed same-user caching behavior; wrong passwords and different users were rejected. The full browser/session-cookie lifecycle was not tested.
 
-Severity estimates in the original report are provisional. Read [validation status and qualifications](VALIDATION_STATUS.md) before interpreting the findings as confirmed vulnerabilities.
+Several initial severity and bypass claims were overstated. Read the [recheck and corrections](RECHECK_REPORT.md) and [validation status](VALIDATION_STATUS.md). The evidence does not establish five independently exploitable vulnerabilities or authentication without a valid password.
 
 ## Contents
 
 - [Full audit report](audit/AUDIT_REPORT.md): source locations, prerequisites, impact hypotheses, remediation, and regression-test plan.
+- [Recheck report and corrections](RECHECK_REPORT.md).
+- [Actual localhost test runner and raw results](validation/).
 - [Review-script instructions](audit/README.md).
 - [Read-only static scanner](audit/scripts/static-audit.ps1).
 - [Offline IP-whitelist harness](audit/scripts/test-ip-whitelist-spoof.php).
