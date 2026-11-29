@@ -1,0 +1,12 @@
+# Keep local WordPress installations, databases, credentials, and temporary runtimes out.
+.env
+.env.*
+wp-config.php
+*.sql
+*.sqlite
+*.sqlite3
+node_modules/
+vendor/
+localhost/
+runtime/
+*.log
